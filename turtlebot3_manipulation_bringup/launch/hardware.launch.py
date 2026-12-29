@@ -22,11 +22,13 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import PathJoinSubstitution
 from launch.substitutions import LaunchConfiguration
+from launch.substitutions import PathJoinSubstitution
 from launch.substitutions import ThisLaunchFileDir
-
 from launch_ros.substitutions import FindPackageShare
+from launch.conditions import IfCondition
+from launch_ros.actions import Node
+
 
 
 def generate_launch_description():
@@ -52,6 +54,9 @@ def generate_launch_description():
     start_rviz = LaunchConfiguration('start_rviz')
     prefix = LaunchConfiguration('prefix')
     use_fake_hardware = LaunchConfiguration('use_fake_hardware')
+    use_joystick = LaunchConfiguration('use_joystick')
+    use_usbcam = LaunchConfiguration('use_usbcam')
+    video_device = LaunchConfiguration('video_device')
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -69,6 +74,24 @@ def generate_launch_description():
             default_value='false',
             description='Start robot with fake hardware mirroring command to its states.'),
 
+        DeclareLaunchArgument(
+            'use_joystick',
+            default_value='false',
+            description='Launch Joystick nodes.'
+        ),
+
+        DeclareLaunchArgument(
+            'video_device',
+            default_value='/dev/usbcam',
+            description='Secify the USB Camera device path.'
+        ),
+
+        DeclareLaunchArgument(
+            'use_usbcam',
+            default_value='false',
+            description='Start the USB Camera node.'
+        ),
+
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource([ThisLaunchFileDir(), '/base.launch.py']),
             launch_arguments={
@@ -76,6 +99,12 @@ def generate_launch_description():
                 'prefix': prefix,
                 'use_fake_hardware': use_fake_hardware,
             }.items(),
+        ),
+
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource([ThisLaunchFileDir(), '/joystick.launch.py']),
+            launch_arguments={'prefix': prefix,}.items(),
+            condition=IfCondition(use_joystick),
         ),
 
         IncludeLaunchDescription(
@@ -89,4 +118,14 @@ def generate_launch_description():
                 'frame_id': 'base_scan',
             }.items(),
         ),
+
+        Node(
+            package='usb_cam',
+            executable='usb_cam_node_exe',
+            parameters=[{'video_device': video_device},],
+            output='screen',
+            condition=IfCondition(use_usbcam),
+        ),
+
+
     ])
